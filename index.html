@@ -1,0 +1,1916 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>レーザー溶接機 部品在庫管理</title>
+  <!-- Google Fonts & Font Awesome Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- HTML5 QR Code Scanner Library -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <!-- JsBarcode Library for Barcode Generation -->
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+
+  <style>
+    :root {
+      --bg-primary: #f8fafc;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --border-color: #e2e8f0;
+      --border-focus: #3b82f6;
+      
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --text-light: #94a3b8;
+      
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-light: #eff6ff;
+      
+      --success: #10b981;
+      --success-light: #ecfdf5;
+      --danger: #ef4444;
+      --danger-light: #fef2f2;
+      --warning: #f59e0b;
+      --warning-light: #fffbeb;
+      
+      --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+      --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.07), 0 2px 4px -2px rgb(0 0 0 / 0.05);
+      --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.08), 0 4px 6px -4px rgb(0 0 0 / 0.05);
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif;
+      background-color: var(--bg-primary);
+      color: var(--text-main);
+      line-height: 1.5;
+      padding-bottom: 90px;
+      min-height: 100vh;
+    }
+
+    /* ヘッダー */
+    .header {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-color);
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      box-shadow: var(--shadow-sm);
+    }
+    .header-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+    .header-title i {
+      color: var(--primary);
+      font-size: 1.25rem;
+    }
+    .header-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      background: var(--bg-subtle);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 500;
+    }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      background-color: var(--success);
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    /* メインコンテナ */
+    .container {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    /* タブ切り替え画面 */
+    .tab-content {
+      display: none;
+      animation: fadeIn 0.2s ease-out;
+    }
+    .tab-content.active {
+      display: block;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* カード */
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    .card-title {
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-main);
+    }
+    .card-title i {
+      color: var(--primary);
+    }
+
+    /* スキャナーエリア */
+    .scanner-box {
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      background: #0f172a;
+      position: relative;
+      min-height: 220px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 12px;
+    }
+    #reader {
+      width: 100% !important;
+      border: none !important;
+    }
+    #reader video {
+      border-radius: var(--radius-md);
+      object-fit: cover;
+    }
+    .scanner-placeholder {
+      color: #94a3b8;
+      text-align: center;
+      padding: 24px;
+    }
+    .scanner-placeholder i {
+      font-size: 2.5rem;
+      margin-bottom: 8px;
+      color: #64748b;
+    }
+
+    /* ボタン類 */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 12px 18px;
+      border-radius: var(--radius-sm);
+      font-size: 0.95rem;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-family: inherit;
+    }
+    .btn:active {
+      transform: scale(0.98);
+    }
+    .btn-primary {
+      background-color: var(--primary);
+      color: #ffffff;
+    }
+    .btn-primary:hover {
+      background-color: var(--primary-hover);
+    }
+    .btn-success {
+      background-color: var(--success);
+      color: #ffffff;
+    }
+    .btn-danger {
+      background-color: var(--danger);
+      color: #ffffff;
+    }
+    .btn-danger:hover {
+      background-color: #dc2626;
+    }
+    .btn-secondary {
+      background-color: var(--bg-subtle);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+    }
+    .btn-secondary:hover {
+      background-color: #e2e8f0;
+    }
+    .btn-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    /* 入力フォーム */
+    .form-group {
+      margin-bottom: 14px;
+    }
+    .form-label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .form-control {
+      width: 100%;
+      padding: 11px 14px;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      font-size: 0.95rem;
+      background: var(--bg-surface);
+      color: var(--text-main);
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .form-control:focus {
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+    }
+    .input-with-btn {
+      display: flex;
+      gap: 6px;
+    }
+    .input-with-btn .btn {
+      width: auto;
+      padding: 0 12px;
+      font-size: 0.85rem;
+      white-space: nowrap;
+    }
+
+    /* 検索結果・部品詳細カード */
+    .item-result-card {
+      background: #ffffff;
+      border: 2px solid var(--primary-light);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      margin-top: 14px;
+      box-shadow: var(--shadow-md);
+      position: relative;
+    }
+    .item-header {
+      display: flex;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .item-thumb {
+      width: 80px;
+      height: 80px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      object-fit: cover;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .item-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .item-thumb i {
+      font-size: 1.8rem;
+      color: var(--text-light);
+    }
+    .item-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .item-code-badge {
+      font-size: 0.75rem;
+      font-family: monospace;
+      background: var(--bg-subtle);
+      padding: 2px 8px;
+      border-radius: 4px;
+      color: var(--text-muted);
+      display: inline-block;
+      margin-bottom: 4px;
+    }
+    .item-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.3;
+      margin-bottom: 4px;
+      word-break: break-word;
+    }
+    .item-meta {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .stock-badge-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--primary-light);
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      margin-bottom: 14px;
+    }
+    .stock-label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--primary);
+    }
+    .stock-value {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    /* 数量操作ボタン群 */
+    .qty-control-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .qty-step-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-color);
+      background: var(--bg-subtle);
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .qty-input {
+      flex: 1;
+      text-align: center;
+      font-size: 1.2rem;
+      font-weight: 700;
+      height: 44px;
+    }
+
+    /* 在庫リストアイテム */
+    .inventory-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .inv-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .inv-card:hover {
+      border-color: var(--primary);
+      box-shadow: var(--shadow-md);
+    }
+    .inv-thumb {
+      width: 56px;
+      height: 56px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      object-fit: cover;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .inv-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .inv-thumb i {
+      color: var(--text-light);
+      font-size: 1.3rem;
+    }
+    .inv-details {
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+    }
+    .inv-name {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 2px;
+    }
+    .inv-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .inv-actions {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 5px;
+    }
+    .inv-stock-tag {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--primary);
+      padding: 2px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--primary-light);
+      text-align: center;
+      min-width: 44px;
+    }
+    .inv-stock-tag.zero {
+      color: var(--danger);
+      background: var(--danger-light);
+    }
+    .inv-btn-row {
+      display: flex;
+      gap: 4px;
+    }
+    .btn-icon-sm {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      padding: 4px 8px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .btn-icon-sm:hover {
+      color: var(--primary);
+      border-color: var(--primary);
+    }
+    .btn-icon-sm.delete:hover {
+      color: var(--danger);
+      border-color: var(--danger);
+    }
+
+    /* 写真アップロードプレビュー */
+    .photo-upload-box {
+      border: 2px dashed var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      text-align: center;
+      background: var(--bg-subtle);
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+    .photo-upload-box i {
+      font-size: 2rem;
+      color: var(--primary);
+      margin-bottom: 8px;
+    }
+    .photo-preview {
+      width: 100%;
+      max-height: 200px;
+      object-fit: contain;
+      border-radius: var(--radius-sm);
+      display: none;
+    }
+
+    /* 履歴タイムライン */
+    .history-item {
+      display: flex;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .history-item:last-child {
+      border-bottom: none;
+    }
+    .history-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.9rem;
+      flex-shrink: 0;
+    }
+    .badge-in {
+      background: var(--success-light);
+      color: var(--success);
+    }
+    .badge-out {
+      background: var(--danger-light);
+      color: var(--danger);
+    }
+    .badge-adjust {
+      background: var(--warning-light);
+      color: var(--warning);
+    }
+    .history-content {
+      flex: 1;
+    }
+    .history-time {
+      font-size: 0.75rem;
+      color: var(--text-light);
+    }
+    .history-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+    .history-meta {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    /* ボトムナビゲーションバー */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-around;
+      padding: 8px 0;
+      z-index: 50;
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
+    }
+    .nav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      flex: 1;
+      padding: 4px 0;
+      font-family: inherit;
+      transition: color 0.15s;
+    }
+    .nav-btn i {
+      font-size: 1.25rem;
+    }
+    .nav-btn.active {
+      color: var(--primary);
+    }
+
+    /* トースト通知 */
+    .toast {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-100px);
+      background: #1e293b;
+      color: #ffffff;
+      padding: 12px 20px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: var(--shadow-lg);
+      z-index: 100;
+      opacity: 0;
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s;
+      pointer-events: none;
+      max-width: 90%;
+    }
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+    .toast.success { background: #065f46; }
+    .toast.error { background: #991b1b; }
+
+    /* 全画面ローディング */
+    .loading-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(4px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 90;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    .loading-overlay.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .spinner {
+      width: 44px;
+      height: 44px;
+      border: 4px solid #e2e8f0;
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-bottom: 12px;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* モーダル共通 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 95;
+      padding: 16px;
+      overflow-y: auto;
+    }
+    .modal-backdrop.show {
+      display: flex;
+      animation: fadeIn 0.15s ease-out;
+    }
+    .modal-card {
+      background: #ffffff;
+      border-radius: var(--radius-md);
+      padding: 20px;
+      max-width: 460px;
+      width: 100%;
+      box-shadow: var(--shadow-lg);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .barcode-label-box {
+      border: 2px dashed #94a3b8;
+      border-radius: var(--radius-sm);
+      padding: 16px;
+      background: #ffffff;
+      margin: 16px 0;
+      text-align: center;
+    }
+    .label-part-name {
+      font-size: 1.1rem;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 4px;
+      word-break: break-word;
+    }
+    .label-meta {
+      font-size: 0.8rem;
+      color: #64748b;
+      margin-bottom: 10px;
+    }
+    #barcodeSvg {
+      max-width: 100%;
+      height: auto;
+      margin: 0 auto;
+      display: block;
+    }
+
+    /* 印刷用スタイル */
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      .barcode-label-box, .barcode-label-box * {
+        visibility: visible;
+      }
+      .barcode-label-box {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        border: 2px solid #000 !important;
+        padding: 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ヘッダー -->
+  <header class="header">
+    <div class="header-title">
+      <i class="fa-solid fa-bolt"></i>
+      <span>レーザー溶接機 部品在庫管理</span>
+    </div>
+    <div class="header-status">
+      <span class="status-dot"></span>
+      <span id="networkStatus">オンライン</span>
+    </div>
+  </header>
+
+  <!-- メインコンテンツ -->
+  <div class="container">
+
+    <!-- ==================== TAB 1: スキャン & 入出庫 ==================== -->
+    <div id="tab-scan" class="tab-content active">
+      <div class="card">
+        <div class="card-title">
+          <i class="fa-solid fa-barcode"></i>
+          <span>バーコード / QRスキャナー</span>
+        </div>
+
+        <!-- カメラ表示エリア -->
+        <div class="scanner-box" id="scannerContainer">
+          <div id="reader"></div>
+          <div class="scanner-placeholder" id="scannerPlaceholder">
+            <i class="fa-solid fa-camera"></i>
+            <p id="scannerStatusText">カメラまたは写真からバーコードを読み取ります</p>
+          </div>
+        </div>
+
+        <!-- スキャン操作ボタン群 -->
+        <div class="btn-group" style="margin-bottom: 10px;">
+          <button type="button" class="btn btn-primary" id="btnStartScan" onclick="startScanner()">
+            <i class="fa-solid fa-video"></i> カメラ起動
+          </button>
+          <button type="button" class="btn btn-secondary" onclick="document.getElementById('barcodePhotoInput').click()">
+            <i class="fa-solid fa-camera-retro"></i> 写真から読取
+          </button>
+        </div>
+        <button type="button" class="btn btn-secondary" id="btnStopScan" onclick="stopScanner()" style="display:none; margin-bottom:10px;">
+          <i class="fa-solid fa-stop"></i> カメラ停止
+        </button>
+
+        <!-- 写真からバーコードスキャン用の非表示input -->
+        <input type="file" id="barcodePhotoInput" accept="image/*" capture="environment" style="display:none;" onchange="handleBarcodeFileScan(event)">
+
+        <!-- 手動入力欄 -->
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label">または 部品コード / JAN を直接入力</label>
+          <div class="input-with-btn">
+            <input type="text" id="manualCodeInput" class="form-control" placeholder="例: 4901234000018" inputmode="numeric">
+            <button type="button" class="btn btn-secondary" onclick="handleManualSearch()">
+              <i class="fa-solid fa-magnifying-glass"></i> 検索
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 読み取り結果 / 入出庫操作カード -->
+      <div id="scanResultArea" style="display: none;">
+        <div class="item-result-card">
+          <div class="item-header">
+            <div class="item-thumb" id="resThumb">
+              <i class="fa-solid fa-microchip"></i>
+            </div>
+            <div class="item-info">
+              <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+                <span class="item-code-badge" id="resCode">4901234000018</span>
+                <div style="display:flex; gap:4px;">
+                  <button type="button" class="btn-icon-sm" onclick="openEditModalFromCurrent()" title="部品編集・削除">
+                    <i class="fa-solid fa-pen-to-square"></i> 管理
+                  </button>
+                  <button type="button" class="btn-icon-sm" onclick="showBarcodeModalFromCurrent()" title="バーコード表示">
+                    <i class="fa-solid fa-barcode"></i> ラベル
+                  </button>
+                </div>
+              </div>
+              <h3 class="item-title" id="resName">部品名</h3>
+              <div class="item-meta">
+                <span><i class="fa-solid fa-tag"></i> <span id="resCategory">カテゴリ</span></span>
+                <span><i class="fa-solid fa-location-dot"></i> <span id="resLocation">保管場所</span></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="stock-badge-box">
+            <span class="stock-label">現在庫数</span>
+            <span class="stock-value"><span id="resStock">0</span> <small style="font-size: 0.9rem; font-weight: normal;">個</small></span>
+          </div>
+
+          <!-- 数量操作 -->
+          <div class="form-group">
+            <label class="form-label">入出庫 数量</label>
+            <div class="qty-control-box">
+              <button type="button" class="qty-step-btn" onclick="changeTxQty(-1)">-</button>
+              <input type="number" id="txQuantity" class="form-control qty-input" value="1" min="1">
+              <button type="button" class="qty-step-btn" onclick="changeTxQty(1)">+</button>
+            </div>
+          </div>
+
+          <!-- 理由・メモ -->
+          <div class="form-group">
+            <input type="text" id="txNote" class="form-control" placeholder="メモ（例: 定期発注分入庫、溶接作業で使用出庫等）">
+          </div>
+
+          <!-- 実行ボタン -->
+          <div class="btn-group">
+            <button type="button" class="btn btn-success" onclick="executeTransaction('入庫')">
+              <i class="fa-solid fa-arrow-down"></i> ＋ 入庫する
+            </button>
+            <button type="button" class="btn btn-danger" onclick="executeTransaction('出庫')">
+              <i class="fa-solid fa-arrow-up"></i> － 出庫する
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 2: 部品・在庫一覧 ==================== -->
+    <div id="tab-list" class="tab-content">
+      <div class="card" style="padding: 14px; margin-bottom: 12px;">
+        <div class="input-with-btn" style="margin-bottom: 8px;">
+          <input type="text" id="listSearchInput" class="form-control" placeholder="部品名・コード・保管場所で検索..." oninput="filterInventoryList()">
+          <button type="button" class="btn btn-secondary" onclick="loadInventoryList()">
+            <i class="fa-solid fa-arrows-rotate"></i>
+          </button>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; color: var(--text-muted);">
+          <span>登録部品: <b id="totalItemsCount">0</b> 品目</span>
+          <span>総在庫数: <b id="totalStockCount">0</b> 個</span>
+        </div>
+      </div>
+
+      <div class="inventory-list" id="inventoryContainer">
+        <!-- 動的生成 -->
+      </div>
+    </div>
+
+    <!-- ==================== TAB 3: 新規部品登録 ==================== -->
+    <div id="tab-register" class="tab-content">
+      <div class="card">
+        <div class="card-title">
+          <i class="fa-solid fa-plus-circle"></i>
+          <span>新しい部品を登録＆バーコード生成</span>
+        </div>
+
+        <form id="registerForm" onsubmit="handleRegisterSubmit(event)">
+          <!-- 写真撮影 / アップロード -->
+          <div class="form-group">
+            <label class="form-label">① 部品写真（カメラ撮影または選択）</label>
+            <div class="photo-upload-box" onclick="document.getElementById('regPhotoInput').click()">
+              <div id="photoPlaceholder">
+                <i class="fa-solid fa-camera-retro"></i>
+                <p style="font-size: 0.85rem; color: var(--text-muted);">タップして部品写真を撮影・選択</p>
+              </div>
+              <img id="photoPreview" class="photo-preview" alt="プレビュー">
+            </div>
+            <input type="file" id="regPhotoInput" accept="image/*" capture="environment" style="display: none;" onchange="handlePhotoSelect(event, 'reg')">
+          </div>
+
+          <!-- 部品名 -->
+          <div class="form-group">
+            <label class="form-label">② 部品名 <span style="color:var(--danger)">*</span></label>
+            <input type="text" id="regName" class="form-control" placeholder="例: レーザー保護レンズ D20" required>
+          </div>
+
+          <!-- バーコード -->
+          <div class="form-group">
+            <label class="form-label">③ 部品コード / バーコード</label>
+            <div class="input-with-btn">
+              <input type="text" id="regCode" class="form-control" placeholder="空欄なら自動採番されます" inputmode="numeric">
+              <button type="button" class="btn btn-secondary" onclick="generateAndSetBarcode()" title="自動採番">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> 自動採番
+              </button>
+              <button type="button" class="btn btn-secondary" onclick="fillCodeFromScanner()" title="スキャン">
+                <i class="fa-solid fa-barcode"></i> スキャン
+              </button>
+            </div>
+            <small style="font-size: 0.75rem; color: var(--text-muted);">※「自動採番」を押すと自社用13桁バーコードを即時発行します</small>
+          </div>
+
+          <!-- カテゴリ & 保管場所 -->
+          <div class="btn-group">
+            <div class="form-group">
+              <label class="form-label">カテゴリ</label>
+              <input type="text" id="regCategory" class="form-control" placeholder="例: 光学部品 / ノズル">
+            </div>
+            <div class="form-group">
+              <label class="form-label">保管場所</label>
+              <input type="text" id="regLocation" class="form-control" placeholder="例: 防湿庫B-01 / 棚A-01">
+            </div>
+          </div>
+
+          <!-- 初期在庫数 -->
+          <div class="form-group">
+            <label class="form-label">初期在庫数</label>
+            <input type="number" id="regInitialStock" class="form-control" value="1" min="0">
+          </div>
+
+          <!-- 備考 -->
+          <div class="form-group">
+            <label class="form-label">備考・型番など</label>
+            <textarea id="regNote" class="form-control" rows="2" placeholder="仕様、適合機種、仕入れ先など"></textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary" style="font-size: 1rem; padding: 14px;">
+            <i class="fa-solid fa-check"></i> この内容で登録＆バーコード発行
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 4: 入出庫履歴 ==================== -->
+    <div id="tab-history" class="tab-content">
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <div class="card-title" style="margin-bottom: 0;">
+            <i class="fa-solid fa-clock-rotate-left"></i>
+            <span>最近の入出庫ログ</span>
+          </div>
+          <button type="button" class="btn btn-secondary" style="width: auto; padding: 6px 12px; font-size: 0.8rem;" onclick="loadHistory()">
+            <i class="fa-solid fa-arrows-rotate"></i> 更新
+          </button>
+        </div>
+
+        <div id="historyContainer">
+          <!-- 動的生成 -->
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ==================== 部品 編集・削除 モーダル ==================== -->
+  <div id="editModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 14px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px;">
+        <h3 style="font-size: 1.1rem; font-weight:700; color:var(--text-main);">
+          <i class="fa-solid fa-pen-to-square" style="color:var(--primary)"></i> 部品情報の編集・管理
+        </h3>
+        <button type="button" style="background:none; border:none; font-size:1.4rem; cursor:pointer; color:var(--text-muted);" onclick="closeEditModal()">×</button>
+      </div>
+
+      <form id="editForm" onsubmit="handleEditSubmit(event)">
+        <!-- 部品コード（固定） -->
+        <div class="form-group">
+          <label class="form-label">部品コード (JAN/ID)</label>
+          <input type="text" id="editCode" class="form-control" style="background:var(--bg-subtle); font-family:monospace;" readonly>
+        </div>
+
+        <!-- 写真の変更 -->
+        <div class="form-group">
+          <label class="form-label">部品写真（変更する場合タップ）</label>
+          <div class="photo-upload-box" onclick="document.getElementById('editPhotoInput').click()" style="padding: 10px;">
+            <img id="editPhotoPreview" class="photo-preview" style="display:block; max-height:120px;" alt="プレビュー">
+            <div id="editPhotoPlaceholder" style="display:none;">
+              <i class="fa-solid fa-camera" style="font-size: 1.5rem;"></i>
+              <p style="font-size: 0.75rem; color: var(--text-muted);">写真を変更</p>
+            </div>
+          </div>
+          <input type="file" id="editPhotoInput" accept="image/*" capture="environment" style="display: none;" onchange="handlePhotoSelect(event, 'edit')">
+        </div>
+
+        <!-- 部品名 -->
+        <div class="form-group">
+          <label class="form-label">部品名 <span style="color:var(--danger)">*</span></label>
+          <input type="text" id="editName" class="form-control" required>
+        </div>
+
+        <!-- カテゴリ & 保管場所 -->
+        <div class="btn-group">
+          <div class="form-group">
+            <label class="form-label">カテゴリ</label>
+            <input type="text" id="editCategory" class="form-control">
+          </div>
+          <div class="form-group">
+            <label class="form-label">保管場所</label>
+            <input type="text" id="editLocation" class="form-control">
+          </div>
+        </div>
+
+        <!-- 現在庫数修正 -->
+        <div class="form-group">
+          <label class="form-label">現在庫数（棚卸修正）</label>
+          <input type="number" id="editStock" class="form-control" min="0">
+        </div>
+
+        <!-- 備考 -->
+        <div class="form-group">
+          <label class="form-label">備考・型番</label>
+          <textarea id="editNote" class="form-control" rows="2"></textarea>
+        </div>
+
+        <!-- 保存ボタン -->
+        <button type="submit" class="btn btn-primary" style="margin-bottom: 10px;">
+          <i class="fa-solid fa-floppy-disk"></i> 変更を保存する
+        </button>
+
+        <!-- 削除 & 閉じる -->
+        <div class="btn-group">
+          <button type="button" class="btn btn-danger" onclick="handleDeleteItem()">
+            <i class="fa-solid fa-trash"></i> この部品を削除
+          </button>
+          <button type="button" class="btn btn-secondary" onclick="closeEditModal()">
+            キャンセル
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== バーコードラベル モーダル ==================== -->
+  <div id="barcodeModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 10px;">
+        <h3 style="font-size: 1.1rem; font-weight:700;"><i class="fa-solid fa-barcode" style="color:var(--primary)"></i> 部品バーコードラベル</h3>
+        <button type="button" style="background:none; border:none; font-size:1.4rem; cursor:pointer; color:var(--text-muted);" onclick="closeBarcodeModal()">×</button>
+      </div>
+
+      <!-- 印刷対象エリア -->
+      <div class="barcode-label-box" id="printLabelArea">
+        <div class="label-part-name" id="modalPartName">レーザーノズル</div>
+        <div class="label-meta">
+          <span id="modalPartCategory">ノズル・消耗品</span> | 保管: <b id="modalPartLocation">棚A-01</b>
+        </div>
+        <svg id="barcodeSvg"></svg>
+      </div>
+
+      <div class="btn-group" style="margin-top: 14px;">
+        <button type="button" class="btn btn-primary" onclick="printBarcodeLabel()">
+          <i class="fa-solid fa-print"></i> ラベル印刷
+        </button>
+        <button type="button" class="btn btn-secondary" onclick="closeBarcodeModal()">
+          閉じる
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ボトムナビゲーション -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" onclick="switchTab('scan', this)">
+      <i class="fa-solid fa-barcode"></i>
+      <span>スキャン</span>
+    </button>
+    <button class="nav-btn" onclick="switchTab('list', this)">
+      <i class="fa-solid fa-boxes-stacked"></i>
+      <span>部品一覧</span>
+    </button>
+    <button class="nav-btn" onclick="switchTab('register', this)">
+      <i class="fa-solid fa-circle-plus"></i>
+      <span>部品登録</span>
+    </button>
+    <button class="nav-btn" onclick="switchTab('history', this)">
+      <i class="fa-solid fa-clock-rotate-left"></i>
+      <span>履歴</span>
+    </button>
+  </nav>
+
+  <!-- トースト通知 -->
+  <div id="toast" class="toast">
+    <i id="toastIcon" class="fa-solid fa-check-circle"></i>
+    <span id="toastMsg">通知メッセージ</span>
+  </div>
+
+  <!-- 全画面ローディング -->
+  <div id="loadingOverlay" class="loading-overlay">
+    <div class="spinner"></div>
+    <div id="loadingText" style="font-weight: 600; color: var(--text-main);">処理中...</div>
+  </div>
+
+  <!-- JavaScript ロジック -->
+  <script>
+    // GASのWeb API URL
+    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwX9JeK-eH5Q_FHFmUqzGi-DnG_gfqWhJFPL4QIpPqKV64eNsHIYtsDQNPcJBCb-uKBPA/exec";
+
+    let html5QrCode = null;
+    let currentScannedItem = null;
+    let allInventoryData = [];
+    let registeredBase64Image = '';
+    let editBase64Image = '';
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadInventoryList();
+    });
+
+    function switchTab(tabId, btnElem) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+
+      const targetTab = document.getElementById('tab-' + tabId);
+      if (targetTab) targetTab.classList.add('active');
+      if (btnElem) btnElem.classList.add('active');
+
+      if (tabId === 'list') {
+        loadInventoryList();
+      } else if (tabId === 'history') {
+        loadHistory();
+      } else if (tabId !== 'scan') {
+        stopScanner();
+      }
+    }
+
+    function showToast(msg, type = 'success') {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toastMsg');
+      const toastIcon = document.getElementById('toastIcon');
+
+      toastMsg.innerText = msg;
+      toast.className = `toast show ${type}`;
+      toastIcon.className = type === 'success' ? 'fa-solid fa-check-circle' : 'fa-solid fa-triangle-exclamation';
+
+      setTimeout(() => {
+        toast.classList.remove('show');
+      }, 3000);
+    }
+
+    function showLoading(text = '処理中...') {
+      document.getElementById('loadingText').innerText = text;
+      document.getElementById('loadingOverlay').classList.add('show');
+    }
+    function hideLoading() {
+      document.getElementById('loadingOverlay').classList.remove('show');
+    }
+
+    function playBeep() {
+      try {
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1200, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.12);
+        if (navigator.vibrate) navigator.vibrate(80);
+      } catch (e) {
+        console.log('Audio not supported');
+      }
+    }
+
+    // ==========================================
+    // バーコード自動採番 & 描画
+    // ==========================================
+    function generateClientBarcode() {
+      const now = new Date();
+      const yy = String(now.getFullYear()).slice(-2);
+      const mm = ('0' + (now.getMonth() + 1)).slice(-2);
+      const dd = ('0' + now.getDate()).slice(-2);
+      const rand = ('0000' + Math.floor(Math.random() * 10000)).slice(-4);
+      const base12 = '20' + yy + mm + dd + rand;
+
+      let evenSum = 0;
+      let oddSum = 0;
+      for (let i = 0; i < 12; i++) {
+        const digit = parseInt(base12.charAt(i), 10);
+        if (i % 2 === 1) {
+          evenSum += digit;
+        } else {
+          oddSum += digit;
+        }
+      }
+      const total = evenSum * 3 + oddSum;
+      const checkDigit = (10 - (total % 10)) % 10;
+      return base12 + checkDigit;
+    }
+
+    function generateAndSetBarcode() {
+      const code = generateClientBarcode();
+      document.getElementById('regCode').value = code;
+      showToast('バーコードを発行しました: ' + code, 'success');
+    }
+
+    function showBarcodeModal(item) {
+      if (!item || !item.code) return;
+      document.getElementById('modalPartName').innerText = item.name || '部品名';
+      document.getElementById('modalPartCategory').innerText = item.category || 'カテゴリ未設定';
+      document.getElementById('modalPartLocation').innerText = item.location || '未設定';
+
+      try {
+        const format = (/^\d{13}$/.test(item.code)) ? 'EAN13' : 'CODE128';
+        JsBarcode("#barcodeSvg", item.code, {
+          format: format,
+          lineColor: "#000000",
+          width: 2,
+          height: 60,
+          displayValue: true,
+          fontSize: 14,
+          fontOptions: "bold",
+          margin: 10
+        });
+      } catch(e) {
+        console.error(e);
+      }
+
+      document.getElementById('barcodeModal').classList.add('show');
+    }
+
+    function showBarcodeModalFromCurrent() {
+      if (currentScannedItem) {
+        showBarcodeModal(currentScannedItem);
+      }
+    }
+
+    function closeBarcodeModal() {
+      document.getElementById('barcodeModal').classList.remove('show');
+    }
+
+    function printBarcodeLabel() {
+      window.print();
+    }
+
+    // ==========================================
+    // 部品 編集・削除 モーダル操作
+    // ==========================================
+    function openEditModalByCode(code) {
+      const item = allInventoryData.find(it => it.code === code);
+      if (!item) {
+        showToast('部品が見つかりません', 'error');
+        return;
+      }
+      openEditModal(item);
+    }
+
+    function openEditModalFromCurrent() {
+      if (currentScannedItem) {
+        openEditModal(currentScannedItem);
+      }
+    }
+
+    function openEditModal(item) {
+      document.getElementById('editCode').value = item.code;
+      document.getElementById('editName').value = item.name;
+      document.getElementById('editCategory').value = item.category || '';
+      document.getElementById('editLocation').value = item.location || '';
+      document.getElementById('editStock').value = item.stock;
+      document.getElementById('editNote').value = item.note || '';
+
+      const previewEl = document.getElementById('editPhotoPreview');
+      const placeholderEl = document.getElementById('editPhotoPlaceholder');
+      if (item.imageUrl) {
+        previewEl.src = item.imageUrl;
+        previewEl.style.display = 'block';
+        placeholderEl.style.display = 'none';
+      } else {
+        previewEl.style.display = 'none';
+        placeholderEl.style.display = 'block';
+      }
+
+      editBase64Image = '';
+      document.getElementById('editModal').classList.add('show');
+    }
+
+    function closeEditModal() {
+      document.getElementById('editModal').classList.remove('show');
+      editBase64Image = '';
+    }
+
+    function handleEditSubmit(event) {
+      event.preventDefault();
+
+      const code = document.getElementById('editCode').value.trim();
+      const name = document.getElementById('editName').value.trim();
+      const category = document.getElementById('editCategory').value.trim();
+      const location = document.getElementById('editLocation').value.trim();
+      const stock = parseInt(document.getElementById('editStock').value, 10);
+      const note = document.getElementById('editNote').value.trim();
+
+      if (!name) {
+        showToast('部品名は必須です', 'error');
+        return;
+      }
+
+      showLoading('部品情報を更新中...');
+
+      const data = {
+        code,
+        name,
+        category,
+        location,
+        stock,
+        note,
+        imageBase64: editBase64Image,
+        imageType: 'image/jpeg'
+      };
+
+      callApi('update', data, (res) => {
+        hideLoading();
+        if (res && res.success) {
+          showToast(res.message, 'success');
+          closeEditModal();
+          loadInventoryList();
+
+          if (currentScannedItem && currentScannedItem.code === code) {
+            currentScannedItem.name = name;
+            currentScannedItem.category = category;
+            currentScannedItem.location = location;
+            currentScannedItem.stock = stock;
+            displayFoundItem(currentScannedItem);
+          }
+        } else {
+          showToast('エラー: ' + (res ? res.error : '更新失敗'), 'error');
+        }
+      });
+    }
+
+    function handleDeleteItem() {
+      const code = document.getElementById('editCode').value.trim();
+      const name = document.getElementById('editName').value.trim();
+
+      if (!code) return;
+
+      const confirmDelete = window.confirm(`本当に部品「${name}」を削除しますか？\n（在庫マスタから完全に削除されます）`);
+      if (!confirmDelete) return;
+
+      showLoading('部品を削除中...');
+
+      callApi('delete', { code: code }, (res) => {
+        hideLoading();
+        if (res && res.success) {
+          showToast(res.message, 'success');
+          closeEditModal();
+          loadInventoryList();
+
+          if (currentScannedItem && currentScannedItem.code === code) {
+            document.getElementById('scanResultArea').style.display = 'none';
+            currentScannedItem = null;
+          }
+        } else {
+          showToast('エラー: ' + (res ? res.error : '削除失敗'), 'error');
+        }
+      });
+    }
+
+    // ==========================================
+    // バーコードスキャナー制御 (カメラ & 写真スキャン)
+    // ==========================================
+    function startScanner() {
+      const container = document.getElementById('reader');
+      const placeholder = document.getElementById('scannerPlaceholder');
+      const btnStart = document.getElementById('btnStartScan');
+      const btnStop = document.getElementById('btnStopScan');
+
+      if (!html5QrCode) {
+        html5QrCode = new Html5Qrcode("reader");
+      }
+
+      const config = {
+        fps: 10,
+        qrbox: { width: 250, height: 160 },
+        aspectRatio: 1.333334
+      };
+
+      placeholder.style.display = 'none';
+      btnStart.style.display = 'none';
+      btnStop.style.display = 'inline-flex';
+
+      // カメラ起動（背面カメラ優先）
+      html5QrCode.start(
+        { facingMode: "environment" },
+        config,
+        (decodedText) => {
+          playBeep();
+          stopScanner();
+          handleFoundCode(decodedText);
+        },
+        (errorMsg) => {}
+      ).catch(err => {
+        console.warn('背面カメラ起動失敗、標準カメラを試行:', err);
+        // フォールバック: デフォルトカメラ
+        html5QrCode.start(
+          { facingMode: "user" },
+          config,
+          (decodedText) => {
+            playBeep();
+            stopScanner();
+            handleFoundCode(decodedText);
+          },
+          (errorMsg) => {}
+        ).catch(err2 => {
+          placeholder.style.display = 'block';
+          btnStart.style.display = 'inline-flex';
+          btnStop.style.display = 'none';
+          document.getElementById('scannerStatusText').innerHTML = 
+            `<span style="color:var(--danger)">カメラアクセスが制限されています。<br>「📸 写真から読取」ボタンをお試しください。</span>`;
+          showToast('カメラ権限エラー。「写真から読取」をご利用ください', 'error');
+        });
+      });
+    }
+
+    function stopScanner() {
+      if (html5QrCode && html5QrCode.isScanning) {
+        html5QrCode.stop().then(() => {
+          document.getElementById('scannerPlaceholder').style.display = 'block';
+          document.getElementById('btnStartScan').style.display = 'inline-flex';
+          document.getElementById('btnStopScan').style.display = 'none';
+        }).catch(err => console.error(err));
+      }
+    }
+
+    // 写真からバーコードスキャン（Safari等のカメラストリーム制限を100%回避）
+    function handleBarcodeFileScan(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      showLoading('バーコード画像を解析中...');
+      if (!html5QrCode) {
+        html5QrCode = new Html5Qrcode("reader");
+      }
+
+      html5QrCode.scanFile(file, true)
+        .then(decodedText => {
+          hideLoading();
+          playBeep();
+          showToast('バーコードを読み取りました！', 'success');
+          handleFoundCode(decodedText);
+        })
+        .catch(err => {
+          hideLoading();
+          showToast('バーコードを検出できませんでした。もう一度撮影してください。', 'error');
+        });
+    }
+
+    function handleManualSearch() {
+      const code = document.getElementById('manualCodeInput').value.trim();
+      if (!code) {
+        showToast('コードを入力してください', 'error');
+        return;
+      }
+      handleFoundCode(code);
+    }
+
+    function handleFoundCode(code) {
+      document.getElementById('manualCodeInput').value = code;
+      showLoading('部品情報を検索中...');
+
+      callApi('search', { code: code }, (res) => {
+        hideLoading();
+        const item = res ? res.data : null;
+        if (item) {
+          displayFoundItem(item);
+        } else {
+          document.getElementById('scanResultArea').style.display = 'none';
+          showToast(`コード「${code}」は未登録です。新規登録へ移動します。`, 'error');
+          document.getElementById('regCode').value = code;
+          const regNavBtn = document.querySelectorAll('.nav-btn')[2];
+          switchTab('register', regNavBtn);
+        }
+      });
+    }
+
+    function displayFoundItem(item) {
+      currentScannedItem = item;
+      document.getElementById('resCode').innerText = item.code;
+      document.getElementById('resName').innerText = item.name;
+      document.getElementById('resCategory').innerText = item.category || '未設定';
+      document.getElementById('resLocation').innerText = item.location || '未設定';
+      document.getElementById('resStock').innerText = item.stock;
+
+      const thumbEl = document.getElementById('resThumb');
+      if (item.imageUrl) {
+        thumbEl.innerHTML = `<img src="${item.imageUrl}" alt="${item.name}">`;
+      } else {
+        thumbEl.innerHTML = '<i class="fa-solid fa-microchip"></i>';
+      }
+
+      document.getElementById('txQuantity').value = 1;
+      document.getElementById('txNote').value = '';
+      document.getElementById('scanResultArea').style.display = 'block';
+      document.getElementById('scanResultArea').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function changeTxQty(delta) {
+      const input = document.getElementById('txQuantity');
+      let val = parseInt(input.value, 10) || 1;
+      val = Math.max(1, val + delta);
+      input.value = val;
+    }
+
+    function executeTransaction(type) {
+      if (!currentScannedItem) return;
+
+      const qty = parseInt(document.getElementById('txQuantity').value, 10);
+      const note = document.getElementById('txNote').value.trim();
+
+      if (isNaN(qty) || qty <= 0) {
+        showToast('正しい数量を指定してください', 'error');
+        return;
+      }
+
+      showLoading(`${type}処理を実行中...`);
+
+      const params = {
+        code: currentScannedItem.code,
+        type: type,
+        quantity: qty,
+        note: note
+      };
+
+      callApi('transaction', params, (res) => {
+        hideLoading();
+        if (res && res.success) {
+          showToast(res.message, 'success');
+          currentScannedItem.stock = res.newStock;
+          document.getElementById('resStock').innerText = res.newStock;
+          document.getElementById('txNote').value = '';
+        } else {
+          showToast('エラー: ' + (res ? res.error : '通信失敗'), 'error');
+        }
+      });
+    }
+
+    // ==========================================
+    // 部品一覧
+    // ==========================================
+    function loadInventoryList() {
+      showLoading('在庫データを取得中...');
+      callApi('getInventory', {}, (res) => {
+        hideLoading();
+        allInventoryData = (res && res.data) ? res.data : [];
+        renderInventoryList(allInventoryData);
+      });
+    }
+
+    function renderInventoryList(items) {
+      const container = document.getElementById('inventoryContainer');
+      const totalCountEl = document.getElementById('totalItemsCount');
+      const totalStockEl = document.getElementById('totalStockCount');
+
+      totalCountEl.innerText = items.length;
+      const totalStock = items.reduce((acc, cur) => acc + (cur.stock || 0), 0);
+      totalStockEl.innerText = totalStock;
+
+      if (!items || items.length === 0) {
+        container.innerHTML = `
+          <div style="text-align:center; padding: 30px; color: var(--text-light);">
+            <i class="fa-solid fa-boxes-stacked" style="font-size: 2rem; margin-bottom: 8px;"></i>
+            <p>登録された部品はありません</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = items.map(item => `
+        <div class="inv-card">
+          <div class="inv-thumb" onclick="selectItemFromList('${item.code}')">
+            ${item.imageUrl ? `<img src="${item.imageUrl}" alt="${item.name}">` : '<i class="fa-solid fa-microchip"></i>'}
+          </div>
+          <div class="inv-details" onclick="selectItemFromList('${item.code}')">
+            <div class="inv-name">${escapeHtml(item.name)}</div>
+            <div class="inv-sub">
+              <span><i class="fa-solid fa-barcode"></i> ${escapeHtml(item.code)}</span>
+              ${item.location ? `<span><i class="fa-solid fa-location-dot"></i> ${escapeHtml(item.location)}</span>` : ''}
+              ${item.category ? `<span><i class="fa-solid fa-tag"></i> ${escapeHtml(item.category)}</span>` : ''}
+            </div>
+          </div>
+          <div class="inv-actions">
+            <div class="inv-stock-tag ${item.stock === 0 ? 'zero' : ''}">
+              ${item.stock}
+            </div>
+            <div class="inv-btn-row">
+              <button type="button" class="btn-icon-sm" onclick="event.stopPropagation(); openEditModalByCode('${item.code}')" title="編集・削除">
+                <i class="fa-solid fa-pen-to-square"></i>
+              </button>
+              <button type="button" class="btn-icon-sm" onclick="event.stopPropagation(); showBarcodeModalByCode('${item.code}')" title="バーコード表示・印刷">
+                <i class="fa-solid fa-barcode"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function filterInventoryList() {
+      const query = document.getElementById('listSearchInput').value.trim().toLowerCase();
+      if (!query) {
+        renderInventoryList(allInventoryData);
+        return;
+      }
+      const filtered = allInventoryData.filter(it => 
+        it.name.toLowerCase().includes(query) ||
+        it.code.toLowerCase().includes(query) ||
+        it.category.toLowerCase().includes(query) ||
+        it.location.toLowerCase().includes(query)
+      );
+      renderInventoryList(filtered);
+    }
+
+    function selectItemFromList(code) {
+      const item = allInventoryData.find(it => it.code === code);
+      if (item) {
+        const scanNavBtn = document.querySelectorAll('.nav-btn')[0];
+        switchTab('scan', scanNavBtn);
+        displayFoundItem(item);
+      }
+    }
+
+    function showBarcodeModalByCode(code) {
+      const item = allInventoryData.find(it => it.code === code);
+      if (item) {
+        showBarcodeModal(item);
+      }
+    }
+
+    // ==========================================
+    // 写真撮影 & リサイズ処理
+    // ==========================================
+    function handlePhotoSelect(event, mode = 'reg') {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const maxDim = 800;
+          let w = img.width;
+          let h = img.height;
+
+          if (w > h && w > maxDim) {
+            h = Math.round((h * maxDim) / w);
+            w = maxDim;
+          } else if (h > maxDim) {
+            w = Math.round((w * maxDim) / h);
+            h = maxDim;
+          }
+
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+
+          const base64 = canvas.toDataURL('image/jpeg', 0.8);
+
+          if (mode === 'reg') {
+            registeredBase64Image = base64;
+            document.getElementById('photoPreview').src = registeredBase64Image;
+            document.getElementById('photoPreview').style.display = 'block';
+            document.getElementById('photoPlaceholder').style.display = 'none';
+          } else if (mode === 'edit') {
+            editBase64Image = base64;
+            document.getElementById('editPhotoPreview').src = editBase64Image;
+            document.getElementById('editPhotoPreview').style.display = 'block';
+            document.getElementById('editPhotoPlaceholder').style.display = 'none';
+          }
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // ==========================================
+    // 新規部品登録
+    // ==========================================
+    function fillCodeFromScanner() {
+      const scanNavBtn = document.querySelectorAll('.nav-btn')[0];
+      switchTab('scan', scanNavBtn);
+      startScanner();
+    }
+
+    function handleRegisterSubmit(event) {
+      event.preventDefault();
+
+      let code = document.getElementById('regCode').value.trim();
+      const name = document.getElementById('regName').value.trim();
+      const category = document.getElementById('regCategory').value.trim();
+      const location = document.getElementById('regLocation').value.trim();
+      const initialStock = parseInt(document.getElementById('regInitialStock').value, 10) || 0;
+      const note = document.getElementById('regNote').value.trim();
+
+      if (!name) {
+        showToast('部品名を入力してください', 'error');
+        return;
+      }
+
+      if (!code) {
+        code = generateClientBarcode();
+      }
+
+      showLoading('部品データを登録中（画像アップロード＆バーコード生成）...');
+
+      const data = {
+        code,
+        name,
+        category,
+        location,
+        initialStock,
+        note,
+        imageBase64: registeredBase64Image,
+        imageType: 'image/jpeg'
+      };
+
+      callApi('register', data, (res) => {
+        hideLoading();
+        if (res && res.success) {
+          showToast(res.message, 'success');
+          
+          const registeredItem = {
+            code: res.code || code,
+            name: name,
+            category: category,
+            location: location,
+            stock: initialStock
+          };
+
+          document.getElementById('registerForm').reset();
+          document.getElementById('photoPreview').style.display = 'none';
+          document.getElementById('photoPlaceholder').style.display = 'block';
+          registeredBase64Image = '';
+
+          loadInventoryList();
+          showBarcodeModal(registeredItem);
+        } else {
+          showToast('エラー: ' + (res ? res.error : '登録失敗'), 'error');
+        }
+      });
+    }
+
+    // ==========================================
+    // 入出庫履歴
+    // ==========================================
+    function loadHistory() {
+      showLoading('履歴を取得中...');
+      callApi('getHistory', { limit: 50 }, (res) => {
+        hideLoading();
+        renderHistory((res && res.data) ? res.data : []);
+      });
+    }
+
+    function renderHistory(list) {
+      const container = document.getElementById('historyContainer');
+      if (!list || list.length === 0) {
+        container.innerHTML = `
+          <div style="text-align:center; padding: 24px; color: var(--text-light);">
+            <p>履歴データはありません</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = list.map(item => {
+        let badgeClass = 'badge-adjust';
+        let badgeIcon = 'fa-arrow-right-arrow-left';
+        if (item.type === '入庫' || item.type === '初期登録') {
+          badgeClass = 'badge-in';
+          badgeIcon = 'fa-arrow-down';
+        } else if (item.type === '出庫') {
+          badgeClass = 'badge-out';
+          badgeIcon = 'fa-arrow-up';
+        }
+
+        return `
+          <div class="history-item">
+            <div class="history-badge ${badgeClass}">
+              <i class="fa-solid ${badgeIcon}"></i>
+            </div>
+            <div class="history-content">
+              <div style="display:flex; justify-content:space-between;">
+                <span class="history-title">${escapeHtml(item.name)}</span>
+                <span style="font-weight:700; color:${item.quantity > 0 ? 'var(--success)' : 'var(--danger)'}">
+                  ${item.quantity > 0 ? '+' : ''}${item.quantity}
+                </span>
+              </div>
+              <div class="history-meta">
+                <span>残: <b>${item.stockAfter}</b> 個</span>
+                ${item.note ? `<span> | ${escapeHtml(item.note)}</span>` : ''}
+              </div>
+              <div class="history-time">${item.dateTime}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==========================================
+    // 万能 API 呼び出しラッパー (fetch / google.script.run 両対応)
+    // ==========================================
+    function callApi(action, payload, callback) {
+      // 1. GAS内部実行環境の場合
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        if (action === 'getInventory') {
+          google.script.run.withSuccessHandler(list => callback({ success: true, data: list })).withFailureHandler(err => { hideLoading(); showToast(err.message, 'error'); }).getInventoryList();
+        } else if (action === 'search') {
+          google.script.run.withSuccessHandler(item => callback({ success: true, data: item })).withFailureHandler(err => { hideLoading(); showToast(err.message, 'error'); }).searchItemByCode(payload.code);
+        } else if (action === 'transaction') {
+          google.script.run.withSuccessHandler(callback).withFailureHandler(err => { hideLoading(); showToast(err.message, 'error'); }).processTransaction(payload);
+        } else if (action === 'register') {
+          google.script.run.withSuccessHandler(callback).withFailureHandler(err => { hideLoading(); showToast(err.message, 'error'); }).registerNewItem(payload);
+        } else if (action === 'update') {
+          google.script.run.withSuccessHandler(callback).withFailureHandler(err => { hideLoading(); showToast(err.message, 'error'); }).updateItem(payload);
+        } else if (action === 'delete') {
+          google.script.run.withSuccessHandler(callback).withFailureHandler(err => { hideLoading(); showToast(err.message, 'error'); }).deleteItem(payload.code);
+        } else if (action === 'getHistory') {
+          google.script.run.withSuccessHandler(list => callback({ success: true, data: list })).withFailureHandler(err => { hideLoading(); showToast(err.message, 'error'); }).getRecentHistory(payload.limit || 50);
+        }
+        return;
+      }
+
+      // 2. 通常ブラウザ（Safari / Chrome / GitHub Pages / ローカル）の場合: fetch API (CORS対応)
+      if (action === 'getInventory' || action === 'search' || action === 'getHistory') {
+        let url = `${GAS_API_URL}?action=${action}`;
+        if (payload.code) url += `&code=${encodeURIComponent(payload.code)}`;
+        if (payload.limit) url += `&limit=${encodeURIComponent(payload.limit)}`;
+
+        fetch(url)
+          .then(res => res.json())
+          .then(json => callback(json))
+          .catch(err => {
+            console.warn('API Fetch Error:', err);
+            // フォールバック: モックデータ
+            mockFallback(action, payload, callback);
+          });
+      } else {
+        // POSTリクエスト
+        fetch(GAS_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: action, data: payload })
+        })
+          .then(res => res.json())
+          .then(json => callback(json))
+          .catch(err => {
+            console.warn('API Post Error:', err);
+            mockFallback(action, payload, callback);
+          });
+      }
+    }
+
+    function mockFallback(action, payload, callback) {
+      setTimeout(() => {
+        if (action === 'getInventory') {
+          callback({
+            success: true,
+            data: [
+              { code: '4901234000018', name: 'レーザーノズル (単層 φ1.5mm)', category: 'ノズル・消耗品', stock: 15, location: '棚A-01', imageUrl: '', note: '標準切断・フィラー溶接用' },
+              { code: '4901234000032', name: '保護ガラスレンズ (D20×2mm クォーツ)', category: '光学部品', stock: 12, location: '防湿庫B-01', imageUrl: '', note: 'スパッタ防止用 反射防止コート' },
+              { code: '4901234000049', name: 'フォーカス集光レンズ (F150mm)', category: '光学部品', stock: 2, location: '防湿庫B-02', imageUrl: '', note: '高精度溶接ヘッド用 予備' },
+              { code: '4901234000056', name: 'ワイヤー送給ローラー (0.8-1.0mm V溝)', category: '送給機構', stock: 4, location: '棚C-03', imageUrl: '', note: 'SUS・鉄ワイヤー用' }
+            ]
+          });
+        } else if (action === 'search') {
+          if (payload.code === '4901234000018') {
+            callback({ success: true, data: { code: '4901234000018', name: 'レーザーノズル (単層 φ1.5mm)', category: 'ノズル・消耗品', stock: 15, location: '棚A-01', imageUrl: '', note: '標準切断・フィラー溶接用' } });
+          } else {
+            callback({ success: true, data: null });
+          }
+        } else if (action === 'transaction') {
+          callback({ success: true, message: `${payload.type}処理が完了しました（テストモード）`, newStock: 16 });
+        } else if (action === 'register') {
+          callback({ success: true, message: `部品「${payload.name}」を登録しました！（テストモード）`, code: payload.code });
+        } else if (action === 'update') {
+          callback({ success: true, message: `部品「${payload.name}」を更新しました！（テストモード）` });
+        } else if (action === 'delete') {
+          callback({ success: true, message: `部品コード「${payload.code}」を削除しました（テストモード）` });
+        } else if (action === 'getHistory') {
+          callback({ success: true, data: [{ id: 'HIS-1', dateTime: '2026/08/30 19:30', type: '入庫', code: '4901234000018', name: 'レーザーノズル (単層 φ1.5mm)', quantity: 5, stockAfter: 15, note: 'テスト入庫' }] });
+        }
+      }, 500);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[m]);
+    }
+  </script>
+</body>
+</html>
